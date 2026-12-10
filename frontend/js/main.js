@@ -163,7 +163,6 @@ function setMode(mode) {
   });
   els.panelShare.classList.toggle("hidden", !share);
   els.panelOpen.classList.toggle("hidden", share);
-  if (share) resetSharePanel();
 }
 
 els.tabShare.addEventListener("click", () => setMode("share"));
