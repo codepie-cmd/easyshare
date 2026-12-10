@@ -18,22 +18,8 @@ const els = {
   fileInput: $("file-input"),
   shareError: $("share-error"),
 
-  shareUploaded: $("share-uploaded"),
-  shareFileName: $("share-file-name"),
-  shareFileSize: $("share-file-size"),
-  shareFileIcon: $("share-file-icon"),
-  shareCodeBlock: $("share-code-block"),
-  shareCode: $("share-code"),
-  shareCountdown: $("share-countdown"),
-  shareStatusPill: $("share-status-pill"),
-  shareReceived: $("share-received"),
-
-  copyBtn: $("copy-btn"),
-  copyIcon: $("copy-icon"),
-  copyLabel: $("copy-label"),
-
-  shareReset: $("share-reset"),
-  shareReset2: $("share-reset-2"),
+  shareList: $("share-list"),
+  shareHint: $("share-hint"),
 
   openEntry: $("open-entry"),
   openForm: $("open-form"),
@@ -71,7 +57,7 @@ const ICONS = {
     <path d="M4.5 7.5 12 3.5l7.5 4v9L12 20.5l-7.5-4z"/>
     <path d="M4.5 7.5 12 11.5l7.5-4M12 11.5v9"/>
   </svg>`,
-  code: fileGlyph("&lt;/&gt;"),
+  code: fileGlyph("</gt>"),
   text: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-full">
     <path d="M6 3.5h8L18.5 8v12.5h-12z"/>
     <path d="M14 3.5V8h4.5"/>
@@ -127,9 +113,19 @@ function toast(msg) {
   toastTimer = setTimeout(() => els.toast.classList.add("hidden"), 2400);
 }
 
+let errorTimer = null;
 function showError(msg) {
   els.shareError.textContent = msg;
   els.shareError.classList.remove("hidden");
+  clearTimeout(errorTimer);
+  errorTimer = setTimeout(() => {
+    els.shareError.classList.add("hidden");
+  }, 5000);
+}
+
+function clearError() {
+  els.shareError.classList.add("hidden");
+  clearTimeout(errorTimer);
 }
 
 /* ------------------------------------------------------------ theme */
@@ -138,6 +134,28 @@ function applyTheme(theme) {
   document.documentElement.classList.toggle("dark", dark);
   els.iconSun.classList.toggle("hidden", dark);
   els.iconMoon.classList.toggle("hidden", !dark);
+  // Update CSS variables for icons and other elements
+  if (dark) {
+    document.documentElement.style.setProperty("--accent", "#ff7a1a");
+    document.documentElement.style.setProperty("--accent-soft", "#331c07");
+    document.documentElement.style.setProperty("--on-accent", "#000");
+    document.documentElement.style.setProperty("--bg", "#000");
+    document.documentElement.style.setProperty("--surface", "#0f0f0f");
+    document.documentElement.style.setProperty("--surface-2", "#1a1a1a");
+    document.documentElement.style.setProperty("--ink", "#f5f5f5");
+    document.documentElement.style.setProperty("--muted", "#a1a1aa");
+    document.documentElement.style.setProperty("--line", "#2a2a2a");
+  } else {
+    document.documentElement.style.setProperty("--accent", "#7c5cf6");
+    document.documentElement.style.setProperty("--accent-soft", "#ede9fe");
+    document.documentElement.style.setProperty("--on-accent", "#000");
+    document.documentElement.style.setProperty("--bg", "#f6f6f4");
+    document.documentElement.style.setProperty("--surface", "#fff");
+    document.documentElement.style.setProperty("--surface-2", "#f0f0ee");
+    document.documentElement.style.setProperty("--ink", "#1c1c1e");
+    document.documentElement.style.setProperty("--muted", "#6b7280");
+    document.documentElement.style.setProperty("--line", "#e4e4e7");
+  }
 }
 
 els.themeToggle.addEventListener("click", () => {
@@ -145,6 +163,8 @@ els.themeToggle.addEventListener("click", () => {
   const next = dark ? "light" : "dark";
   localStorage.setItem("es-theme", next);
   applyTheme(next);
+  // Force a reflow to ensure theme classes take effect
+  void document.documentElement.offsetWidth;
 });
 
 applyTheme(localStorage.getItem("es-theme") ?? "dark");
@@ -169,41 +189,170 @@ els.tabShare.addEventListener("click", () => setMode("share"));
 els.tabOpen.addEventListener("click", () => setMode("open"));
 
 /* ------------------------------------------------------------- share */
-let pollTimer = null;
-let tickTimer = null;
-let shareState = null; // { code, expiresAtLocal }
+/*
+ * The sender can hold several active shares at once. Each file gets its own
+ * card: its own code, countdown, status, and a Remove button that deletes it
+ * from the server immediately. 'Change file' no longer exists — to replace a
+ * share, remove it and add a new one. To send more, just add more files.
+ */
+const shares = new Map(); // code -> share record
 
-function clearTimers() {
-  clearInterval(pollTimer);
-  clearInterval(tickTimer);
-  pollTimer = tickTimer = null;
+const COPY_ICON = '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>';
+const CHECK_ICON = '<path d="m5 13 4 4L19 7"/>';
+const TRASH_ICON = '<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v5m4-5v5M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg>';
+
+function updateListChrome() {
+  const has = els.shareList.children.length > 0;
+  els.shareList.classList.toggle("hidden", !has);
+  els.shareList.classList.toggle("flex", has);
+  els.shareHint.classList.toggle("hidden", !has);
+  // Compact the dropzone and re-label it once there are active shares.
+  els.dropzone.classList.toggle("py-10", !has);
+  els.dropzone.classList.toggle("py-6", has);
+  const title = document.getElementById("dz-main");
+  if (title) title.textContent = has ? "Add more files, or" : "Drop files here, or";
 }
 
-function resetSharePanel() {
-  clearTimers();
-  shareState = null;
-  els.fileInput.value = "";
-  els.dropzoneWrap.classList.remove("hidden");
-  els.shareUploaded.classList.add("hidden");
-  els.shareCodeBlock.classList.add("hidden");
-  els.shareReceived.classList.add("hidden");
-  els.shareError.classList.add("hidden");
-  els.copyLabel.textContent = "Copy";
-  els.copyIcon.innerHTML =
-    '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>';
+function createCard(file) {
+  const el = document.createElement("div");
+  el.className =
+    "share-card anim-rise rounded-2xl border border-line bg-surface-2/60 p-4 transition-all sm:p-5";
+  el.innerHTML = `
+    <div class="flex items-center gap-3">
+      <span class="share-icon grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent" aria-hidden="true"></span>
+      <div class="min-w-0 flex-1">
+        <p class="share-name truncate text-sm font-medium"></p>
+        <p class="share-meta text-xs text-muted"></p>
+      </div>
+      <button
+        class="share-remove grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-err/10 hover:text-err"
+        aria-label="Remove this file and delete its code now"
+        title="Delete this file and its code now"
+      >${TRASH_ICON}</button>
+    </div>
+    <div class="share-body mt-3">
+      <div class="share-live">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0 pt-0.5">
+            <p class="text-[11px] font-medium uppercase tracking-wider text-muted">Your code</p>
+            <p class="share-upload-note mt-0.5 text-xs font-medium text-accent">Uploading…</p>
+          </div>
+          <button
+            class="share-copy inline-flex w-24 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-accent py-2 text-sm font-semibold text-on-accent shadow-[0_8px_24px_-8px_var(--accent)] transition-all hover:brightness-110 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <svg class="share-copy-icon size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${COPY_ICON}</svg>
+            <span class="share-copy-label">Copy</span>
+          </button>
+        </div>
+        <p class="share-code select-all font-mono text-2xl font-semibold tracking-[0.16em] text-ink" aria-label="Share code"></p>
+        <p class="share-countdown mt-1 text-xs text-muted"></p>
+      </div>
+      <div class="share-dead hidden rounded-xl border border-ok/30 bg-ok/10 p-3.5 text-center">
+        <p class="share-dead-title text-sm font-medium text-ink"></p>
+        <p class="share-dead-sub mt-0.5 text-xs text-muted"></p>
+        <button class="share-dismiss mt-2 text-xs font-medium text-muted underline underline-offset-2 transition-colors hover:text-ink">Dismiss</button>
+      </div>
+    </div>`;
+  el.querySelector(".share-icon").innerHTML = ICONS[iconForFilename(file.name)];
+  el.querySelector(".share-name").textContent = file.name;
+  el.querySelector(".share-meta").textContent = formatBytes(file.size);
+  el.querySelector(".share-code").textContent = "••••••••••";
+  return el;
 }
 
-function startSharing(file) {
-  clearTimers();
-  els.dropzoneWrap.classList.add("hidden");
-  els.shareUploaded.classList.remove("hidden");
-  els.shareCodeBlock.classList.add("hidden");
-  els.shareReceived.classList.add("hidden");
-  els.shareError.classList.add("hidden");
+function stopTimers(s) {
+  clearInterval(s.tickTimer);
+  clearInterval(s.pollTimer);
+  s.tickTimer = s.pollTimer = null;
+}
 
-  els.shareFileIcon.innerHTML = ICONS[iconForFilename(file.name)];
-  els.shareFileName.textContent = file.name;
-  els.shareFileSize.textContent = formatBytes(file.size);
+function startTimers(s) {
+  // 1s countdown tick
+  s.tickTimer = setInterval(() => {
+    const remaining = s.expiresAtLocal - Date.now();
+    if (remaining <= 0) {
+      markDead(s, "expired");
+      return;
+    }
+    s.countdownEl.textContent = `Auto-erase in ${formatCountdown(remaining)} — one-time code.`;
+  }, 1000);
+
+  // 5s poll: did the receiver take the file?
+  s.pollTimer = setInterval(async () => {
+    if (s.gone) return;
+    const res = await fetch(`/api/open/${encodeURIComponent(s.code)}`);
+    if (!res.ok && Date.now() < s.expiresAtLocal) {
+      markDead(s, "erased"); // 404 before expiry ⇒ receiver downloaded it
+    }
+  }, 5000);
+}
+
+function markDead(s, kind) {
+  stopTimers(s);
+  s.liveEl.classList.add("hidden");
+  s.deadEl.classList.remove("hidden");
+  s.deadEl.classList.add("anim-rise");
+  s.deadEl.querySelector(".share-dead-title").textContent =
+    kind === "erased" ? "Your file was opened" : "This code has expired";
+  s.deadEl.querySelector(".share-dead-sub").textContent =
+    kind === "erased"
+      ? "It has been permanently erased from our servers."
+      : "The file was erased from our servers after 10 minutes.";
+}
+
+async function removeShare(s, fromServer) {
+  if (s.gone) return;
+  s.gone = true;
+  stopTimers(s);
+  if (fromServer && s.code) {
+    try {
+      await fetch(`/api/delete/${encodeURIComponent(s.code)}`, { method: "POST" });
+    } catch { /* offline / already gone — the card still clears locally */ }
+  }
+  if (s.code) shares.delete(s.code);
+  s.card.classList.add("opacity-0", "scale-95");
+  setTimeout(() => {
+    s.card.remove();
+    updateListChrome();
+  }, 200);
+}
+
+function uploadOne(file) {
+  if (file.size > MAX_BYTES) {
+    showError(`"${file.name}" is too large. The limit is 20 MB per file.`);
+    return;
+  }
+  // Prevent double upload
+  if (window.uploading) return;
+  window.uploading = true;
+
+  const card = createCard(file);
+  els.shareList.appendChild(card);
+  updateListChrome();
+
+  const s = {
+    file,
+    card,
+    code: null,
+    expiresAtLocal: null,
+    tickTimer: null,
+    pollTimer: null,
+    gone: false,
+    copyRevert: null,
+  };
+  s.codeEl = card.querySelector(".share-code");
+  s.countdownEl = card.querySelector(".share-countdown");
+  s.copyBtn = card.querySelector(".share-copy");
+  s.copyLabel = card.querySelector(".share-copy-label");
+  s.copyIcon = card.querySelector(".share-copy-icon");
+  s.liveEl = card.querySelector(".share-live");
+  s.deadEl = card.querySelector(".share-dead");
+  s.uploadNote = card.querySelector(".share-upload-note");
+  s.copyBtn.disabled = true; // no code yet
+
+  card.querySelector(".share-remove").addEventListener("click", () => removeShare(s, true));
+  card.querySelector(".share-dismiss").addEventListener("click", () => removeShare(s, false));
+  s.copyBtn.addEventListener("click", () => copyCode(s));
 
   const body = new FormData();
   body.append("file", file);
@@ -212,55 +361,55 @@ function startSharing(file) {
     .then(async (res) => {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "upload failed");
-      shareState = { code: data.code, expiresAtLocal: Date.now() + data.ttl_seconds * 1000 };
-      els.shareCode.textContent = data.code;
-      els.shareCodeBlock.classList.remove("hidden");
-      startTimers();
+      s.code = data.code;
+      s.expiresAtLocal = Date.now() + data.ttl_seconds * 1000;
+      shares.set(s.code, s);
+      s.codeEl.textContent = s.code;
+      s.uploadNote.classList.add("hidden");
+      s.copyBtn.disabled = false;
+      startTimers(s);
+      window.uploading = false;
     })
     .catch((err) => {
-      resetSharePanel();
-      showError(err.message === "upload failed" ? "Upload failed. Please try again." : err.message);
+      showError(
+        err.message === "upload failed"
+          ? `Upload of "${file.name}" failed. Please try again.`
+          : err.message
+      );
+      removeShare(s, false);
+      window.uploading = false;
     });
 }
 
-function startTimers() {
-  // 1s countdown tick
-  tickTimer = setInterval(() => {
-    if (!shareState) return;
-    const remaining = shareState.expiresAtLocal - Date.now();
-    if (remaining <= 0) {
-      els.shareCountdown.textContent = "This code has expired — the file was erased.";
-      els.shareStatusPill.innerHTML = "Expired";
-      els.shareStatusPill.classList.remove("text-accent", "bg-accent-soft");
-      els.shareStatusPill.classList.add("text-muted");
-      clearTimers();
-      return;
-    }
-    els.shareCountdown.textContent = `Auto-erase in ${formatCountdown(remaining)} — one-time code.`;
-  }, 1000);
+function addFiles(fileList) {
+  [...fileList].forEach(uploadOne);
+}
 
-  // 5s poll: did the receiver take the file?
-  pollTimer = setInterval(async () => {
-    if (!shareState) return;
-    const res = await fetch(`/api/open/${encodeURIComponent(shareState.code)}`);
-    if (!res.ok && Date.now() < shareState.expiresAtLocal) {
-      // 404 before expiry ⇒ receiver downloaded it ⇒ it was erased
-      els.shareCodeBlock.classList.add("hidden");
-      els.shareReceived.classList.remove("hidden");
-      clearTimers();
-    }
-  }, 5000);
+async function copyCode(s) {
+  if (!s.code || s.copyBtn.disabled) return;
+  try {
+    await navigator.clipboard.writeText(s.code);
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = s.code;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+  }
+  s.copyLabel.textContent = "Copied";
+  s.copyIcon.innerHTML = CHECK_ICON;
+  toast("Code copied to clipboard");
+  clearTimeout(s.copyRevert);
+  s.copyRevert = setTimeout(() => {
+    s.copyLabel.textContent = "Copy";
+    s.copyIcon.innerHTML = COPY_ICON;
+  }, 2000);
 }
 
 els.fileInput.addEventListener("change", () => {
-  const file = els.fileInput.files[0];
-  if (!file) return;
-  if (file.size > MAX_BYTES) {
-    showError(`File is too large. The limit is 20 MB.`);
-    els.fileInput.value = "";
-    return;
-  }
-  startSharing(file);
+  addFiles(els.fileInput.files);
+  els.fileInput.value = "";
 });
 
 // Drag & drop
@@ -277,43 +426,12 @@ els.fileInput.addEventListener("change", () => {
   })
 );
 els.dropzone.addEventListener("drop", (e) => {
-  const file = e.dataTransfer.files[0];
-  if (!file) return;
-  if (file.size > MAX_BYTES) {
-    showError(`File is too large. The limit is 20 MB.`);
-    return;
-  }
-  startSharing(file);
+  const files = e.dataTransfer ? e.dataTransfer.files : [];
+  if (files.length) addFiles(files);
 });
 // Don't let the browser open a dropped file on the page.
 window.addEventListener("dragover", (e) => e.preventDefault());
 window.addEventListener("drop", (e) => e.preventDefault());
-
-// Copy
-els.copyBtn.addEventListener("click", async () => {
-  if (!shareState) return;
-  try {
-    await navigator.clipboard.writeText(shareState.code);
-  } catch {
-    const ta = document.createElement("textarea");
-    ta.value = shareState.code;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand("copy");
-    ta.remove();
-  }
-  els.copyLabel.textContent = "Copied";
-  els.copyIcon.innerHTML = '<path d="m5 13 4 4L19 7"/>';
-  toast("Code copied to clipboard");
-  setTimeout(() => {
-    els.copyLabel.textContent = "Copy";
-    els.copyIcon.innerHTML =
-      '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>';
-  }, 2000);
-});
-
-els.shareReset.addEventListener("click", resetSharePanel);
-els.shareReset2.addEventListener("click", resetSharePanel);
 
 /* ------------------------------------------------------------- open */
 let openState = null; // { code, filename, size, blobUrl }

@@ -1,0 +1,26 @@
+{
+  "name": "easyshare",
+  "version": "1.0.0",
+  "description": "**Send a file. No accounts. No passwords.**",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codepie-cmd/easyshare.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/codepie-cmd/easyshare/issues"
+  },
+  "homepage": "https://github.com/codepie-cmd/easyshare#readme",
+  "dependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}

@@ -71,6 +71,19 @@ class Store:
             del self._items[code]  # 100% deleted
             return entry["filename"], entry["size"], entry["blob"]
 
+    # ---------------------------------------------------------- discard
+    def discard(self, code: str) -> bool:
+        """Immediately delete the entry, whether or not it's been consumed.
+
+        Used by the sender's 'Remove' action to wipe a pending share right now
+        instead of waiting for its TTL. Returns True if something was removed.
+        """
+        with self._lock:
+            if code in self._items:
+                del self._items[code]
+                return True
+            return False
+
     # ------------------------------------------------------------- housekeeping
     def purge_expired(self) -> int:
         now = time.time()

@@ -100,19 +100,20 @@
         <div
           class="rounded-3xl border border-line bg-surface p-5 shadow-sm sm:p-8"
         >
-          <!-- Dropzone (hidden after upload) -->
+          <!-- Dropzone: hero when empty, 'add more' when cards exist -->
           <div id="share-dropzone-wrap">
             <label
               id="dropzone"
               for="file-input"
               class="group flex cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-line bg-surface-2/60 px-6 py-10 text-center transition-all hover:border-accent/50 focus-visible:border-accent"
-              aria-label="Drop a file or click to browse"
+              aria-label="Drop files or click to browse"
             >
               <input
                 id="file-input"
                 type="file"
+                multiple
                 class="sr-only"
-                aria-label="Choose a file to share"
+                aria-label="Choose files to share"
               />
               <span class="dropzone-glyph grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent transition-transform group-hover:-translate-y-0.5">
                 <svg class="size-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -122,102 +123,26 @@
               </span>
               <span>
                 <span class="block text-sm font-medium">
-                  Drop a file here, or
+                  <span id="dz-main">Drop files here, or</span>
                   <span class="text-accent underline decoration-accent/40 underline-offset-4">browse</span>
                 </span>
                 <span class="mt-1 block text-xs text-muted">
-                  Anything — image, video, code, zip. Up to 20&nbsp;MB.
+                  Anything — image, video, code, zip. Up to 20&nbsp;MB each.
                 </span>
               </span>
             </label>
             <p id="share-error" class="mt-3 hidden text-sm text-err"></p>
           </div>
 
-          <!-- Uploaded state -->
-          <div id="share-uploaded" class="hidden">
-            <div class="flex items-center gap-4">
-              <span id="share-file-icon" class="grid size-12 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
-                <!-- injected file-type icon -->
-              </span>
-              <div class="min-w-0">
-                <p id="share-file-name" class="truncate font-medium"></p>
-                <p id="share-file-size" class="text-sm text-muted"></p>
-              </div>
-              <button
-                id="share-reset"
-                class="ml-auto shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink"
-              >
-                Change file
-              </button>
-            </div>
+          <!-- Active shares: one card per file, each with its own code -->
+          <div id="share-list" class="mt-4 hidden flex-col gap-3" aria-label="Active shares"></div>
 
-            <!-- Code display -->
-            <div id="share-code-block" class="mt-6 hidden">
-              <div class="flex flex-col gap-1 rounded-2xl border border-line bg-surface-2/60 p-5 sm:p-6">
-                <div class="flex items-center justify-between gap-3">
-                  <span class="text-xs font-medium uppercase tracking-wider text-muted">
-                    Your code
-                  </span>
-                  <span
-                    id="share-status-pill"
-                    class="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-medium text-accent"
-                  >
-                    <span class="relative flex size-1.5">
-                      <span class="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60"></span>
-                      <span class="relative inline-flex size-1.5 rounded-full bg-accent"></span>
-                    </span>
-                    Waiting for receiver
-                  </span>
-                </div>
-                <div class="mt-3 flex items-center justify-between gap-4">
-                  <span
-                    id="share-code"
-                    class="select-all font-mono text-2xl font-semibold tracking-[0.18em] text-ink sm:text-3xl"
-                    aria-label="Share code"
-                  ></span>
-                  <button
-                    id="copy-btn"
-                    class="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-sm font-semibold text-on-accent shadow-[0_8px_24px_-8px_var(--accent)] transition-all hover:brightness-110 active:scale-95"
-                  >
-                    <svg id="copy-icon" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <rect x="9" y="9" width="11" height="11" rx="2" />
-                      <path d="M5 15V5a2 2 0 0 1 2-2h10" />
-                    </svg>
-                    <span id="copy-label">Copy</span>
-                  </button>
-                </div>
-                <p
-                  id="share-countdown"
-                  class="mt-2 text-center text-xs text-muted sm:text-left"
-                ></p>
-              </div>
-              <p class="mt-4 text-center text-xs leading-relaxed text-muted">
-                Send this code to the receiver. The file is encrypted with it,
-                and it disappears from our servers the moment it's opened — or
-                after <span class="font-medium text-ink">10 minutes</span>,
-                whichever comes first.
-              </p>
-            </div>
-
-            <!-- Received & deleted state -->
-            <div id="share-received" class="mt-6 hidden rounded-2xl border border-ok/30 bg-ok/10 p-5 text-center">
-              <div class="mx-auto grid size-11 place-items-center rounded-full bg-ok/20 text-ok">
-                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="m5 13 4 4L19 7" />
-                </svg>
-              </div>
-              <p class="mt-3 font-medium text-ink">Your file was opened</p>
-              <p class="mt-1 text-sm text-muted">
-                It has been permanently erased from our servers.
-              </p>
-              <button
-                id="share-reset-2"
-                class="mt-4 rounded-xl border border-line px-4 py-2 text-sm font-medium transition-colors hover:bg-surface-2"
-              >
-                Share another file
-              </button>
-            </div>
-          </div>
+          <p id="share-hint" class="mt-5 hidden text-center text-xs leading-relaxed text-muted">
+            Send each code to the receiver. Files are encrypted with their
+            code and disappear from our servers the moment they're opened —
+            or after <span class="font-medium text-ink">10 minutes</span>,
+            whichever comes first.
+          </p>
         </div>
       </section>
 

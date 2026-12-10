@@ -140,6 +140,14 @@ def api_download(code: str):
     return resp
 
 
+@app.post("/api/delete/<code>")
+def api_delete(code: str):
+    """Immediately remove a pending share (sender's 'Remove' action)."""
+    if store.discard(code):
+        return jsonify({"deleted": True, "code": code})
+    return jsonify({"error": "code not found or already erased"}), 404
+
+
 @app.get("/api/health")
 def health():
     return jsonify({"ok": True, "pending": len(store), "ttl_seconds": store.ttl})

@@ -98,10 +98,17 @@ pre-compiled and committed, and all icons are inline SVG.
 ## Using it
 
 ### Share a file
+
 1. Click **Share a file**.
 2. Drop any file (image, video, code, zip, …) into the box, or browse.
-3. A 10-character code appears with a live **countdown** to auto-erase.
-4. Click **Copy** and send the code to the receiver.
+3. A new **card** appears: each file gets its own 10‑character code, countdown, and **Remove** button.
+4. Click **Copy** on any card and send the code to the receiver.
+
+To replace an existing file, click **Remove** on its card (it deletes from the server) and add a new one. There is no confusing "Change file" — just explicit remove‑then‑add.
+
+To send more files, just add another one. Cards stack; each code is independent.
+
+The dropzone at the top always stays available as "Add more files, or browse" once you have active shares.
 
 ### Open with a code
 1. Click **Open with code**.
