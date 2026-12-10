@@ -6,9 +6,9 @@ __pycache__/
 # uv
 .python-version
 
-# Node / Tailwind build
+# Node / Tailwind build (compiled CSS is committed so the demo works offline)
 node_modules/
-frontend/tailwind.css
+package-lock.json
 
 # Runtime storage (encrypted temp files)
 backend/storage/*

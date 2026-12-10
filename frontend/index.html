@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>EasyShare — send files with a 10-character code</title>
+    <meta
+      name="description"
+      content="Share any file with a one-time 10-character code. No sign up, no login. Files are encrypted and vanish after one download or ten minutes."
+    />
+    <link rel="stylesheet" href="/css/tailwind.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23FF7A1A'/%3E%3Cpath d='M16 8v13M10 15l6 6 6-6M10 24h12' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E"
+    />
+    <script>
+      // Set theme before first paint to avoid a flash.
+      (function () {
+        var t = localStorage.getItem("es-theme");
+        if (t === "light") document.documentElement.classList.remove("dark");
+      })();
+    </script>
+  </head>
+
+  <body class="min-h-dvh bg-bg text-ink antialiased">
+    <!-- ================= Header ================= -->
+    <header class="mx-auto flex w-full max-w-2xl items-center justify-between px-5 py-5">
+      <a href="/" class="flex items-center gap-2.5" aria-label="EasyShare home">
+        <span
+          class="grid size-9 place-items-center rounded-xl bg-accent text-on-accent shadow-[0_0_24px_-4px_var(--accent)]"
+        >
+          <!-- send icon -->
+          <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 21V7" />
+            <path d="m6.5 12.5 5.5-5.5 5.5 5.5" />
+            <path d="M6 21h12" />
+          </svg>
+        </span>
+        <span class="text-lg font-semibold tracking-tight">EasyShare</span>
+      </a>
+
+      <button
+        id="theme-toggle"
+        class="grid size-9 place-items-center rounded-xl border border-line bg-surface text-muted transition-colors hover:text-ink"
+        aria-label="Toggle color theme"
+      >
+        <svg id="icon-sun" class="hidden size-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" />
+        </svg>
+        <svg id="icon-moon" class="size-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- ================= Main ================= -->
+    <main class="mx-auto w-full max-w-2xl px-5 pb-20">
+      <!-- Intro -->
+      <section class="pt-4 pb-8 sm:pt-8">
+        <h1 class="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
+          Send a file.<br class="hidden sm:block" />
+          <span class="text-accent">No accounts. No passwords.</span>
+        </h1>
+        <p class="mt-3 max-w-md text-pretty text-[15px] leading-relaxed text-muted">
+          Pick a file, get a one-time 10-character code. Whoever holds the
+          code can open it — once. After that, it's gone from our servers
+          forever.
+        </p>
+      </section>
+
+      <!-- Mode switch -->
+      <div
+        role="tablist"
+        aria-label="Share or open a file"
+        class="mb-6 grid grid-cols-2 gap-1 rounded-2xl border border-line bg-surface-2 p-1"
+      >
+        <button
+          role="tab"
+          id="tab-share"
+          aria-selected="true"
+          data-mode="share"
+          class="mode-tab rounded-xl bg-surface py-2.5 text-sm font-medium text-ink shadow-sm transition-all"
+        >
+          Share a file
+        </button>
+        <button
+          role="tab"
+          id="tab-open"
+          aria-selected="false"
+          data-mode="open"
+          class="mode-tab rounded-xl py-2.5 text-sm font-medium text-muted transition-all"
+        >
+          Open with code
+        </button>
+      </div>
+
+      <!-- ============ SHARE PANEL ============ -->
+      <section id="panel-share" data-panel="share" class="anim-rise">
+        <div
+          class="rounded-3xl border border-line bg-surface p-5 shadow-sm sm:p-8"
+        >
+          <!-- Dropzone (hidden after upload) -->
+          <div id="share-dropzone-wrap">
+            <label
+              id="dropzone"
+              for="file-input"
+              class="group flex cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-line bg-surface-2/60 px-6 py-10 text-center transition-all hover:border-accent/50 focus-visible:border-accent"
+              aria-label="Drop a file or click to browse"
+            >
+              <input
+                id="file-input"
+                type="file"
+                class="sr-only"
+                aria-label="Choose a file to share"
+              />
+              <span class="dropzone-glyph grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent transition-transform group-hover:-translate-y-0.5">
+                <svg class="size-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 16V4m0 0 5 5m-5-5-5 5" />
+                  <path d="M4 20h16" />
+                </svg>
+              </span>
+              <span>
+                <span class="block text-sm font-medium">
+                  Drop a file here, or
+                  <span class="text-accent underline decoration-accent/40 underline-offset-4">browse</span>
+                </span>
+                <span class="mt-1 block text-xs text-muted">
+                  Anything — image, video, code, zip. Up to 20&nbsp;MB.
+                </span>
+              </span>
+            </label>
+            <p id="share-error" class="mt-3 hidden text-sm text-err"></p>
+          </div>
+
+          <!-- Uploaded state -->
+          <div id="share-uploaded" class="hidden">
+            <div class="flex items-center gap-4">
+              <span id="share-file-icon" class="grid size-12 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
+                <!-- injected file-type icon -->
+              </span>
+              <div class="min-w-0">
+                <p id="share-file-name" class="truncate font-medium"></p>
+                <p id="share-file-size" class="text-sm text-muted"></p>
+              </div>
+              <button
+                id="share-reset"
+                class="ml-auto shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+              >
+                Change file
+              </button>
+            </div>
+
+            <!-- Code display -->
+            <div id="share-code-block" class="mt-6 hidden">
+              <div class="flex flex-col gap-1 rounded-2xl border border-line bg-surface-2/60 p-5 sm:p-6">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-xs font-medium uppercase tracking-wider text-muted">
+                    Your code
+                  </span>
+                  <span
+                    id="share-status-pill"
+                    class="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-medium text-accent"
+                  >
+                    <span class="relative flex size-1.5">
+                      <span class="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60"></span>
+                      <span class="relative inline-flex size-1.5 rounded-full bg-accent"></span>
+                    </span>
+                    Waiting for receiver
+                  </span>
+                </div>
+                <div class="mt-3 flex items-center justify-between gap-4">
+                  <span
+                    id="share-code"
+                    class="select-all font-mono text-2xl font-semibold tracking-[0.18em] text-ink sm:text-3xl"
+                    aria-label="Share code"
+                  ></span>
+                  <button
+                    id="copy-btn"
+                    class="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-sm font-semibold text-on-accent shadow-[0_8px_24px_-8px_var(--accent)] transition-all hover:brightness-110 active:scale-95"
+                  >
+                    <svg id="copy-icon" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="9" y="9" width="11" height="11" rx="2" />
+                      <path d="M5 15V5a2 2 0 0 1 2-2h10" />
+                    </svg>
+                    <span id="copy-label">Copy</span>
+                  </button>
+                </div>
+                <p
+                  id="share-countdown"
+                  class="mt-2 text-center text-xs text-muted sm:text-left"
+                ></p>
+              </div>
+              <p class="mt-4 text-center text-xs leading-relaxed text-muted">
+                Send this code to the receiver. The file is encrypted with it,
+                and it disappears from our servers the moment it's opened — or
+                after <span class="font-medium text-ink">10 minutes</span>,
+                whichever comes first.
+              </p>
+            </div>
+
+            <!-- Received & deleted state -->
+            <div id="share-received" class="mt-6 hidden rounded-2xl border border-ok/30 bg-ok/10 p-5 text-center">
+              <div class="mx-auto grid size-11 place-items-center rounded-full bg-ok/20 text-ok">
+                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m5 13 4 4L19 7" />
+                </svg>
+              </div>
+              <p class="mt-3 font-medium text-ink">Your file was opened</p>
+              <p class="mt-1 text-sm text-muted">
+                It has been permanently erased from our servers.
+              </p>
+              <button
+                id="share-reset-2"
+                class="mt-4 rounded-xl border border-line px-4 py-2 text-sm font-medium transition-colors hover:bg-surface-2"
+              >
+                Share another file
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ OPEN PANEL ============ -->
+      <section id="panel-open" data-panel="open" class="hidden">
+        <div class="anim-rise rounded-3xl border border-line bg-surface p-5 shadow-sm sm:p-8">
+          <!-- Code entry -->
+          <div id="open-entry">
+            <form id="open-form">
+              <label for="code-input" class="text-xs font-medium uppercase tracking-wider text-muted">
+                Enter a code
+              </label>
+              <div class="mt-2 flex gap-2">
+                <input
+                  id="code-input"
+                  type="text"
+                  inputmode="text"
+                  autocomplete="off"
+                  spellcheck="false"
+                  maxlength="10"
+                  placeholder="••••••••••"
+                  class="w-full rounded-xl border border-line bg-surface-2/60 px-4 py-3 font-mono text-lg tracking-[0.25em] text-ink placeholder:text-muted/50 focus:border-accent focus:outline-none"
+                  aria-label="10-character share code"
+                />
+                <button
+                  type="submit"
+                  class="inline-flex shrink-0 items-center gap-2 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-on-accent shadow-[0_8px_24px_-8px_var(--accent)] transition-all hover:brightness-110 active:scale-95"
+                >
+                  <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                    <path d="M10.5 13.5 4 12V4h8l6 6" />
+                    <circle cx="17.5" cy="17.5" r="4.5" />
+                    <path d="M17.5 15.5v2l1.2 1.2M21 21l-3.5-3.5" />
+                  </svg>
+                  Get file
+                </button>
+              </div>
+              <p id="open-error" class="mt-3 hidden text-sm text-err"></p>
+              <p class="mt-3 text-xs text-muted">
+                Codes are one-time. If you didn't get one, ask the sender for a
+                fresh file.
+              </p>
+            </form>
+          </div>
+
+          <!-- File found -->
+          <div id="open-result" class="hidden">
+            <div class="flex items-center gap-4 rounded-2xl border border-line bg-surface-2/60 p-5">
+              <span id="open-file-icon" class="grid size-12 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
+                <!-- injected file-type icon -->
+              </span>
+              <div class="min-w-0">
+                <p id="open-file-name" class="truncate font-medium"></p>
+                <p id="open-file-size" class="text-sm text-muted"></p>
+              </div>
+            </div>
+
+            <div class="mt-4 flex gap-3">
+              <button
+                id="download-btn"
+                class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-on-accent shadow-[0_8px_24px_-8px_var(--accent)] transition-all hover:brightness-110 active:scale-[0.98]"
+              >
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 4v12m0 0 5-5m-5 5-5-5" />
+                  <path d="M4 20h16" />
+                </svg>
+                Download file
+              </button>
+              <button
+                id="open-reset"
+                class="rounded-xl border border-line px-4 py-3 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+              >
+                New code
+              </button>
+            </div>
+
+            <p
+              id="open-download-note"
+              class="mt-4 hidden items-center justify-center gap-2 text-center text-xs font-medium text-ok"
+            >
+              <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m5 13 4 4L19 7" />
+              </svg>
+              Saved to your device — the code and file are now erased from the
+              server.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Footer -->
+      <footer class="mt-10 text-center text-xs leading-relaxed text-muted">
+        <p>
+          Files are encrypted with your code and stored for at most 10
+          minutes. One download, then it's gone.
+        </p>
+      </footer>
+    </main>
+
+    <!-- Toast -->
+    <div
+      id="toast"
+      class="pointer-events-none fixed bottom-6 left-1/2 z-50 hidden -translate-x-1/2 rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-bg shadow-lg"
+      role="status"
+      aria-live="polite"
+    ></div>
+
+    <script src="/js/main.js"></script>
+  </body>
+</html>
