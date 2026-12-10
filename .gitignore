@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# uv
+.python-version
+
+# Node / Tailwind build
+node_modules/
+frontend/tailwind.css
+
+# Runtime storage (encrypted temp files)
+backend/storage/*
+!backend/storage/.gitkeep
+
+# Playwright test artifacts
+.playwright-cli/
+test-results/
+
+# OS / editor
+.DS_Store
+*.log
